@@ -1,6 +1,7 @@
 // src/controllers/trips.js
 import { QueryError, buildPaginationMeta, parsePagination } from '../includes/pagination.js';
 import {
+    createTrip,
     deleteTrip,
     getTripById as findTripById,
     getTripFilterOptions,
@@ -131,6 +132,54 @@ const tripDetailsPage = async (req, res, next) => {
     }
 };
 
+const DUPLICATE_KEY = 11000;
+
+// A ValidationError (a required field is missing or a value breaks a schema
+// rule) or a CastError (a value of the wrong type) is the client's mistake,
+// so it answers 400 instead of reaching the 500 error page.
+const isInvalidInput = (error) => {
+    return Boolean(error) && (error.name === 'ValidationError' || error.name === 'CastError');
+};
+
+const invalidFields = (error) => {
+    const fields = error.errors ? Object.keys(error.errors) : [error.path];
+
+    return `Missing or invalid fields: ${fields.filter(Boolean).join(', ')}`;
+};
+
+/**
+ * POST /api/trips (admin only)
+ * Creates a trip and answers 201 with the saved trip.
+ */
+const postTrip = async (req, res, next) => {
+    const body = req.body || {};
+
+    try {
+        if (typeof body.id === 'string' && (await findTripById(body.id.trim()))) {
+            return res.status(409).json({ message: 'A trip with that id already exists' });
+        }
+
+        const created = await createTrip(body);
+
+        return res
+            .status(201)
+            .location(`/api/trips/${encodeURIComponent(created.id)}`)
+            .json(created);
+    } catch (error) {
+        // The unique index on id catches two requests that create the same
+        // trip at the same moment.
+        if (error && error.code === DUPLICATE_KEY) {
+            return res.status(409).json({ message: 'A trip with that id already exists' });
+        }
+
+        if (isInvalidInput(error)) {
+            return res.status(400).json({ message: invalidFields(error) });
+        }
+
+        return next(error);
+    }
+};
+
 const putTrip = async (req, res, next) => {
     try {
         const existing = await findTripById(req.params.id);
@@ -139,7 +188,7 @@ const putTrip = async (req, res, next) => {
             return res.status(404).json({ message: 'Trip not found' });
         }
 
-        const updated = await updateTrip(req.params.id, req.body);
+        const updated = await updateTrip(req.params.id, req.body || {});
 
         if (updated === null) {
             return res.status(400).json({ message: 'Send at least one field to update.' });
@@ -147,6 +196,10 @@ const putTrip = async (req, res, next) => {
 
         return res.status(200).json(updated);
     } catch (error) {
+        if (isInvalidInput(error)) {
+            return res.status(400).json({ message: invalidFields(error) });
+        }
+
         return next(error);
     }
 };
@@ -175,6 +228,7 @@ export {
     listTripFilters,
     listTrips,
     listTripsPage,
+    postTrip,
     putTrip,
     removeTrip,
     tripDetailsPage,
