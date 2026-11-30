@@ -78,10 +78,43 @@ const updateTrip = async (id, changes) => {
     return trip.findOneAndUpdate({ id }, allowed, { new: true, runValidators: true }).lean();
 };
 
+// Everything an admin can set when creating a trip. The timestamps and _id
+// are left to Mongoose.
+const CREATABLE = ['id', ...UPDATABLE, 'highlights', 'operatingMonths', 'imageUrl'];
+
+// The trip filters compare region and season with lowercase values, so they
+// are saved in lowercase. Otherwise a trip saved as "Kansai" could never be
+// found with ?region=kansai.
+const LOWERCASE = ['region', 'bestSeason'];
+
+/**
+ * Saves a new trip. Mongoose checks the required fields and the types, and
+ * throws a ValidationError when one is missing or wrong.
+ */
+const createTrip = async (data = {}) => {
+    const fields = {};
+
+    for (const field of CREATABLE) {
+        if (data[field] !== undefined) {
+            fields[field] = data[field];
+        }
+    }
+
+    for (const field of LOWERCASE) {
+        if (typeof fields[field] === 'string') {
+            fields[field] = fields[field].trim().toLowerCase();
+        }
+    }
+
+    const created = await trip.create(fields);
+
+    return trip.findById(created._id).lean();
+};
+
 const deleteTrip = async (id) => {
     const removed = await trip.findOneAndDelete({ id }).lean();
 
     return Boolean(removed);
 };
 
-export { deleteTrip, getAllTrips, getTripById, getTripFilterOptions, getTripsPage, updateTrip };
+export { createTrip, deleteTrip, getAllTrips, getTripById, getTripFilterOptions, getTripsPage, updateTrip };

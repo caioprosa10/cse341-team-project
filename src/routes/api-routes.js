@@ -16,6 +16,7 @@ import {
     getTripById,
     listTripFilters,
     listTrips,
+    postTrip,
     putTrip,
     removeTrip
 } from '../controllers/trips.js';
@@ -580,6 +581,90 @@ router.delete('/api/users/:id', requireApiLogin, removeUser);
 
 /**
  * @openapi
+ * /api/trips:
+ *   post:
+ *     summary: Create a trip
+ *     description: >
+ *       Admin role only. The region and bestSeason are saved in lowercase so
+ *       the trip list filters can find the new trip. The id must not belong
+ *       to another trip.
+ *     tags:
+ *       - Trips
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - id
+ *               - name
+ *               - region
+ *               - startStation
+ *               - endStation
+ *               - duration
+ *               - distance
+ *               - bestSeason
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: A short custom id, used in the trip URL
+ *               name:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               region:
+ *                 type: string
+ *               startStation:
+ *                 type: string
+ *               endStation:
+ *                 type: string
+ *               duration:
+ *                 type: string
+ *               distance:
+ *                 type: number
+ *                 minimum: 0
+ *               bestSeason:
+ *                 type: string
+ *               highlights:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *               operatingMonths:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *               imageUrl:
+ *                 type: string
+ *           example:
+ *             id: fuji-five-lakes
+ *             name: Fuji Five Lakes Loop
+ *             description: A short ride to the lakes at the foot of Mount Fuji.
+ *             region: central
+ *             startStation: otsuki
+ *             endStation: kawaguchiko
+ *             duration: 1 hour
+ *             distance: 26.6
+ *             bestSeason: winter
+ *             highlights:
+ *               - Mount Fuji views
+ *             operatingMonths: [1, 2, 3, 11, 12]
+ *     responses:
+ *       201:
+ *         description: The new trip. The Location header holds its URL.
+ *       400:
+ *         description: A required field is missing or a value is not valid
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       409:
+ *         description: A trip with that id already exists
+ */
+router.post('/api/trips', requireApiRole('admin'), postTrip);
+
+/**
+ * @openapi
  * /api/trips/{id}:
  *   put:
  *     summary: Update a trip
@@ -616,7 +701,7 @@ router.delete('/api/users/:id', requireApiLogin, removeUser);
  *       200:
  *         description: The updated trip
  *       400:
- *         description: Nothing to update
+ *         description: Nothing to update, or a value is not valid
  *       401:
  *         description: Authentication required
  *       403:
