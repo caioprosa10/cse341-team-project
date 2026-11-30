@@ -5,8 +5,14 @@ import { getDb } from '../src/db/connect.js';
 import starterTrips from '../src/db/seeds/trips.json' with { type: 'json' };
 
 // Starter trips are found by their custom id, which never changes, instead of
-// the _id MongoDB generates every time the test data is restored.
-const starterTrip = (id) => starterTrips.find((trip) => trip.id === id);
+// the _id MongoDB generates every time the test data is restored. The driver
+// writes that _id into the seed objects when it inserts them, so it is left
+// out of the expected record.
+const starterTrip = (id) => {
+  const { _id, ...fields } = starterTrips.find((trip) => trip.id === id);
+
+  return fields;
+};
 const starterIds = starterTrips.map((trip) => trip.id).sort();
 
 describe('GET /api/trips (the list of trips)', () => {
