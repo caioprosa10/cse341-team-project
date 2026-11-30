@@ -97,7 +97,9 @@ describe('GET /api/trips pages: records and metadata', () => {
     const response = await request(app).get('/api/trips?limit=3');
 
     for (const trip of response.body.trips) {
-      const seeded = starterTrips.find((starter) => starter.id === trip.id);
+      // The driver writes the generated _id into the seed objects when it
+      // inserts them, so the _id is left out of the expected record.
+      const { _id, ...seeded } = starterTrips.find((starter) => starter.id === trip.id);
 
       expect(trip).toMatchObject(seeded);
     }
