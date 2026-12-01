@@ -1,0 +1,38 @@
+name: Portfolio screen recording (temporary)
+
+on:
+  push:
+    branches: [ci/portfolio-video]
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: week06-trips-write-tests
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the app and warm up the test database download
+        run: cd app && npm ci --no-audit --no-fund && SESSION_SECRET=x npm test > /dev/null
+      - name: Install bat
+        run: sudo apt-get update && sudo apt-get install -y bat
+      - uses: charmbracelet/vhs-action@v2
+        continue-on-error: true
+        with:
+          path: tapes/portfolio.tape
+      - name: Save the recording on this branch
+        if: always()
+        run: |
+          ls -la videos
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -f videos/*.mp4
+          git commit -m "Add the portfolio screen recording"
+          git push
